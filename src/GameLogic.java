@@ -10,6 +10,8 @@ public class GameLogic {
     private int balance;
     private final int bet;
     private int lastPayout;
+    private int spinCount;
+    private final SpinHistory history = new SpinHistory();
 
     public GameLogic(int startingBalance, int bet) {
         if (startingBalance < 0) {
@@ -21,6 +23,7 @@ public class GameLogic {
         this.balance = startingBalance;
         this.bet = bet;
         this.lastPayout = 0;
+        this.spinCount = 0;
     }
 
     public boolean canSpin() {
@@ -37,6 +40,10 @@ public class GameLogic {
 
     public int getLastPayout() {
         return lastPayout;
+    }
+
+    public SpinHistory getHistory() {
+        return history;
     }
 
     /**
@@ -59,6 +66,8 @@ public class GameLogic {
 
         balance += winnings;
         lastPayout = winnings - bet;
+        spinCount++;
+        history.add(new SpinRecord(spinCount, s1, s2, s3, lastPayout));
         return lastPayout;
     }
 }

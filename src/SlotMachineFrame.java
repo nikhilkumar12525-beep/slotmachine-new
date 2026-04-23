@@ -3,17 +3,23 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 
 /**
  * Swing UI for the slot machine. Shows three reels, a status label,
- * and Spin / Reset buttons.
+ * Spin / Reset / Stats buttons, and a stats dialog that can sort the
+ * spin history three different ways.
  */
 public class SlotMachineFrame extends JFrame {
     private static final long serialVersionUID = 1L;
@@ -33,11 +39,12 @@ public class SlotMachineFrame extends JFrame {
     private final JLabel balanceLabel = new JLabel("", SwingConstants.CENTER);
     private final JButton spinButton = new JButton("SPIN (-" + BET + ")");
     private final JButton resetButton = new JButton("RESET");
+    private final JButton statsButton = new JButton("STATS");
 
     public SlotMachineFrame() {
         super("Java Slot Machine");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setPreferredSize(new Dimension(480, 320));
+        setPreferredSize(new Dimension(520, 340));
         setLayout(new BorderLayout(10, 10));
 
         add(buildReelPanel(), BorderLayout.CENTER);
@@ -46,6 +53,7 @@ public class SlotMachineFrame extends JFrame {
 
         spinButton.addActionListener(e -> onSpin());
         resetButton.addActionListener(e -> onReset());
+        statsButton.addActionListener(e -> onStats());
 
         updateLabels();
         pack();
@@ -81,6 +89,7 @@ public class SlotMachineFrame extends JFrame {
         panel.setBorder(BorderFactory.createEmptyBorder(0, 10, 10, 10));
         panel.add(spinButton);
         panel.add(resetButton);
+        panel.add(statsButton);
         return panel;
     }
 
@@ -102,9 +111,6 @@ public class SlotMachineFrame extends JFrame {
         int net = logic.evaluate(s1, s2, s3);
         if (net > 0) {
             statusLabel.setText("You won " + net + "!");
-        } else if (logic.getLastPayout() == 0 && s1.equals(s2) && s2.equals(s3)) {
-            // Edge case: bet * 10 == bet (only if bet rules change). Keep informative.
-            statusLabel.setText("Break-even jackpot!");
         } else {
             statusLabel.setText("No win. Lost " + BET + ".");
         }
@@ -128,6 +134,57 @@ public class SlotMachineFrame extends JFrame {
         statusLabel.setText("New game. Good luck!");
         spinButton.setEnabled(true);
         updateLabels();
+    }
+
+    private void onStats() {
+        SpinHistory history = logic.getHistory();
+        if (history.size() == 0) {
+            JOptionPane.showMessageDialog(this,
+                "No spins yet. Press SPIN first.",
+                "Stats",
+                JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        String[] sortOptions = {
+            "Payout (desc)  -  bubble sort",
+            "Spin # (asc)    -  selection sort",
+            "First symbol   -  insertion sort"
+        };
+
+        JComboBox<String> sortPicker = new JComboBox<>(sortOptions);
+        JTextArea textArea = new JTextArea(12, 30);
+        textArea.setEditable(false);
+        textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+
+        Runnable refresh = () -> {
+            List<SpinRecord> sorted;
+            switch (sortPicker.getSelectedIndex()) {
+                case 0: sorted = history.sortByPayoutDescending();    break;
+                case 1: sorted = history.sortBySpinNumberAscending(); break;
+                default: sorted = history.sortByFirstSymbol();        break;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (SpinRecord r : sorted) {
+                sb.append(r).append('\n');
+            }
+            textArea.setText(sb.toString());
+            textArea.setCaretPosition(0);
+        };
+
+        sortPicker.addActionListener(e -> refresh.run());
+        refresh.run();
+
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.add(new JLabel("Sort by:"), BorderLayout.NORTH);
+        panel.add(sortPicker, BorderLayout.CENTER);
+        panel.add(new JScrollPane(textArea), BorderLayout.SOUTH);
+
+        JDialog dialog = new JDialog(this, "Spin History", true);
+        dialog.setContentPane(panel);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
     }
 
     private void updateLabels() {
